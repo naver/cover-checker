@@ -1,7 +1,8 @@
 
 dependencies {
     implementation project(":cover-checker-core")
-    implementation 'org.eclipse.mylyn.github:org.eclipse.egit.github.core:5.4.0.201905081430-m2'
+    implementation 'org.kohsuke:github-api:1.330'
     implementation 'org.thymeleaf:thymeleaf:3.0.10.RELEASE'
-    implementation 'com.google.code.gson:gson:2.8.5'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:3.14.9'
+    testImplementation 'com.google.code.gson:gson:2.8.5'
 }

@@ -17,27 +17,25 @@ package com.naver.nid.cover.github.manager;
 
 import com.naver.nid.cover.github.manager.model.CommitStatusCreate;
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.egit.github.core.RepositoryId;
-import org.eclipse.egit.github.core.service.CommitService;
+import org.kohsuke.github.GHCommitState;
+import org.kohsuke.github.GHRepository;
 
 @Slf4j
 public class GithubStatusManager {
+	private final GHRepository repository;
+	private final String sha;
 
-	private final CommitService commitService;
-	private RepositoryId repoId;
-	private String sha;
-
-	GithubStatusManager(CommitService service, RepositoryId repoId, String sha) {
-		commitService = service;
-		this.repoId = repoId;
+	GithubStatusManager(GHRepository repository, String sha) {
+		this.repository = repository;
 		this.sha = sha;
 	}
 
 	public void setStatus(CommitStatusCreate status) {
-		String url = String.format("/repos/%s/statuses/%s", repoId.generateId(), sha);
 		try {
-			commitService.createStatus(repoId, sha, status.toCommitStatus());
+			repository.createCommitStatus(sha, GHCommitState.valueOf(status.getState().name()),
+					status.getTargetUrl(), status.getDescription(), status.getContext());
 		} catch (Exception e) {
+			String url = String.format("/repos/%s/statuses/%s", repository.getFullName(), sha);
 			log.warn("error while set status({}) {}", url, status, e);
 		}
 	}

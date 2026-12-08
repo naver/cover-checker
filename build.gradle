@@ -10,11 +10,6 @@ subprojects {
 
     repositories {
         mavenCentral()
-
-        maven {
-            name 'eclipse repository'
-            url 'https://repo.eclipse.org/content/groups/releases/'
-        }
     }
 
     dependencies {

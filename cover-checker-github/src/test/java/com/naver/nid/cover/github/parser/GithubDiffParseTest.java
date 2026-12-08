@@ -4,10 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.naver.nid.cover.github.manager.GithubDiffManager;
 import com.naver.nid.cover.github.manager.GithubPullRequestManager;
-import com.naver.nid.cover.parser.diff.DiffParser;
 import com.naver.nid.cover.parser.diff.model.Diff;
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.egit.github.core.CommitFile;
+import org.kohsuke.github.GHPullRequestFileDetail;
 import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
@@ -27,9 +26,9 @@ class GithubDiffParseTest {
 	public void parsedGithubDiff() throws IOException {
 		GithubPullRequestManager mockPrManager = mock(GithubPullRequestManager.class);
 		GithubDiffManager mockDiffManager = mock(GithubDiffManager.class);
-		List<CommitFile> result = new Gson()
+		List<GHPullRequestFileDetail> result = new Gson()
 				.fromJson(new BufferedReader(new InputStreamReader(getClass().getClassLoader().getResourceAsStream("github_diff.diff")))
-						, new TypeToken<List<CommitFile>>() {}.getType());
+						, new TypeToken<List<GHPullRequestFileDetail>>() {}.getType());
 		doReturn(result).when(mockDiffManager).getFiles();
 		doReturn(mockDiffManager).when(mockPrManager).diffManager();
 		log.debug("original {}", result);

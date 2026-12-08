@@ -15,54 +15,49 @@
  */
 package com.naver.nid.cover.github.manager;
 
-import org.eclipse.egit.github.core.Comment;
-import org.eclipse.egit.github.core.RepositoryId;
-import org.eclipse.egit.github.core.service.IssueService;
+import org.kohsuke.github.GHIssueComment;
+import org.kohsuke.github.GHPullRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.function.Predicate;
 
 public class GithubCommentManager {
 	private static final Logger logger = LoggerFactory.getLogger(GithubCommentManager.class);
+	private final GHPullRequest pullRequest;
 
-	private IssueService issueService;
-
-	private RepositoryId repoId;
-	private int issueNumber;
-
-	GithubCommentManager(IssueService issueService, RepositoryId repo, int issueNumber) {
-		this.issueService = issueService;
-		this.repoId = repo;
-		this.issueNumber = issueNumber;
+	GithubCommentManager(GHPullRequest pullRequest) {
+		this.pullRequest = pullRequest;
 	}
 
-	public int deleteComment(Predicate<Comment> commentPredicate) throws IOException {
-		List<Comment> comments = issueService.getComments(repoId, issueNumber);
-		int delCount = 0;
-		for (Comment c : comments) {
-
+	public int deleteComment(Predicate<GHIssueComment> commentPredicate) throws IOException {
+		int deleted = 0;
+		// Fetch all pages before deleting, since deletion shifts page boundaries.
+		for (GHIssueComment comment : pullRequest.listComments().toList()) {
 			if (logger.isDebugEnabled()) {
-				logger.debug("pre filtered comment {} : {}/{}", c.getUser().getLogin(), c.getId(), c.getBody());
+				logger.debug("pre filtered comment {} : {}/{}", authorLogin(comment), comment.getId(), comment.getBody());
 			}
-
-			if (!commentPredicate.test(c)) {
-				continue;
+			if (commentPredicate.test(comment)) {
+				logger.debug("delete comment {} {}", pullRequest.getRepository().getFullName(), comment.getId());
+				comment.delete();
+				deleted++;
 			}
-
-			logger.debug("delete comment {} {}", repoId, c.getId());
-			issueService.deleteComment(repoId, c.getId());
-			delCount++;
 		}
+		logger.debug("delete {} comments", deleted);
+		return deleted;
+	}
 
-		logger.debug("delete {} comments", delCount);
-		return delCount;
+	private static String authorLogin(GHIssueComment comment) {
+		try {
+			return comment.getUser().getLogin();
+		} catch (IOException | NullPointerException unavailableAuthor) {
+			// Hub4j 1.330 dereferences the embedded user even when the comment has no author.
+			return null;
+		}
 	}
 
 	public void addComment(String comment) throws IOException {
-		issueService.createComment(repoId, issueNumber, comment);
+		pullRequest.comment(comment);
 	}
-
 }
