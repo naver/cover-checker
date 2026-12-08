@@ -75,6 +75,10 @@ public class GithubPullRequestManager {
 		return new GithubStatusManager(pullRequest.getRepository(), pullRequest.getHead().getSha());
 	}
 
+	public GithubCheckManager checkManager() {
+		return new GithubCheckManager(pullRequest.getRepository(), pullRequest.getHead().getSha());
+	}
+
 	public GithubDiffManager diffManager() {
 		return new GithubDiffManager(pullRequest);
 	}

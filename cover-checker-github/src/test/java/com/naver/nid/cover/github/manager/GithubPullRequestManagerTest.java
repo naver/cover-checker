@@ -1,8 +1,11 @@
 package com.naver.nid.cover.github.manager;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.naver.nid.cover.checker.model.CommitState;
+import com.naver.nid.cover.github.manager.model.CheckAnnotationCreate;
+import com.naver.nid.cover.github.manager.model.CheckRunCreate;
 import com.naver.nid.cover.github.manager.model.CommitStatusCreate;
 import com.naver.nid.cover.github.parser.GithubDiffReader;
 import com.naver.nid.cover.parser.diff.model.FileType;
@@ -13,8 +16,11 @@ import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.kohsuke.github.GHCheckRun;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -105,6 +111,89 @@ class GithubPullRequestManagerTest {
         assertEquals("success", status.get("state").getAsString());
         assertEquals("coverchecker", status.get("context").getAsString());
         assertEquals("0 / 0 (100%) - pass", status.get("description").getAsString());
+    }
+
+    @Test
+    void createsCheckRunWithGroupedUncoveredAnnotations() throws Exception {
+        server.enqueue(json("{\"id\":101}"));
+        manager.checkManager().createCheckRun(CheckRunCreate.builder()
+                .name("coverchecker")
+                .conclusion(GHCheckRun.Conclusion.FAILURE)
+                .title("1 / 4 (25%) - fail")
+                .summary("coverage summary")
+                .annotations(Arrays.asList(
+                        CheckAnnotationCreate.builder()
+                                .path("src/main/java/Foo.java")
+                                .startLine(10)
+                                .endLine(12)
+                                .annotationLevel(GHCheckRun.AnnotationLevel.WARNING)
+                                .message("Lines 10-12 are not covered by tests")
+                                .build(),
+                        CheckAnnotationCreate.builder()
+                                .path("src/main/java/Foo.java")
+                                .startLine(15)
+                                .endLine(15)
+                                .annotationLevel(GHCheckRun.AnnotationLevel.WARNING)
+                                .message("Line 15 is not covered by tests")
+                                .build()))
+                .build());
+
+        JsonObject checkRun = body(request("POST", REPO + "/check-runs"));
+        assertEquals("coverchecker", checkRun.get("name").getAsString());
+        assertEquals("head-sha", checkRun.get("head_sha").getAsString());
+        assertEquals("completed", checkRun.get("status").getAsString());
+        assertEquals("failure", checkRun.get("conclusion").getAsString());
+
+        JsonObject output = checkRun.getAsJsonObject("output");
+        assertEquals("1 / 4 (25%) - fail", output.get("title").getAsString());
+        assertEquals("coverage summary", output.get("summary").getAsString());
+
+        JsonArray annotations = output.getAsJsonArray("annotations");
+        assertEquals(2, annotations.size());
+
+        JsonObject first = annotations.get(0).getAsJsonObject();
+        assertEquals("src/main/java/Foo.java", first.get("path").getAsString());
+        assertEquals(10, first.get("start_line").getAsInt());
+        assertEquals(12, first.get("end_line").getAsInt());
+        assertEquals("warning", first.get("annotation_level").getAsString());
+        assertEquals("Lines 10-12 are not covered by tests", first.get("message").getAsString());
+
+        JsonObject second = annotations.get(1).getAsJsonObject();
+        assertEquals("src/main/java/Foo.java", second.get("path").getAsString());
+        assertEquals(15, second.get("start_line").getAsInt());
+        assertEquals(15, second.get("end_line").getAsInt());
+        assertEquals("warning", second.get("annotation_level").getAsString());
+        assertEquals("Line 15 is not covered by tests", second.get("message").getAsString());
+    }
+
+    @Test
+    void doesNotThrowWhenCheckRunApiReturnsForbidden() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(403).setBody("{\"message\":\"Resource not accessible by integration\"}"));
+        assertDoesNotThrow(() -> manager.checkManager().createCheckRun(CheckRunCreate.builder()
+                .name("coverchecker")
+                .conclusion(GHCheckRun.Conclusion.SUCCESS)
+                .title("0 / 0 (100%) - pass")
+                .summary("summary")
+                .annotations(Collections.emptyList())
+                .build()));
+        request("POST", REPO + "/check-runs");
+    }
+
+    @Test
+    void truncatesOverlongCheckRunTitleAndSummary() {
+        String longTitle = String.join("", Collections.nCopies(300, "a"));
+        String longSummary = String.join("", Collections.nCopies(70000, "b"));
+        CheckRunCreate checkRun = CheckRunCreate.builder()
+                .name("coverchecker")
+                .conclusion(GHCheckRun.Conclusion.SUCCESS)
+                .title(longTitle)
+                .summary(longSummary)
+                .build();
+
+        assertEquals(255, checkRun.getTitle().length());
+        assertTrue(checkRun.getTitle().endsWith("..."));
+        assertEquals(65535, checkRun.getSummary().length());
+        assertTrue(checkRun.getSummary().endsWith("..."));
     }
 
     private static JsonObject body(RecordedRequest request) {
