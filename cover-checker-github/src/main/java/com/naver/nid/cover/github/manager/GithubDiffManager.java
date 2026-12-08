@@ -16,29 +16,22 @@
 package com.naver.nid.cover.github.manager;
 
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.egit.github.core.CommitFile;
-import org.eclipse.egit.github.core.RepositoryId;
-import org.eclipse.egit.github.core.service.PullRequestService;
+import org.kohsuke.github.GHPullRequest;
+import org.kohsuke.github.GHPullRequestFileDetail;
 
 import java.io.IOException;
 import java.util.List;
 
 @Slf4j
 public class GithubDiffManager {
+	private final GHPullRequest pullRequest;
 
-	private PullRequestService prService;
-	private RepositoryId repoId;
-	private int prNumber;
-
-	GithubDiffManager(PullRequestService prService, RepositoryId repoId, int prNumber) {
-		this.prService = prService;
-		this.repoId = repoId;
-		this.prNumber = prNumber;
+	GithubDiffManager(GHPullRequest pullRequest) {
+		this.pullRequest = pullRequest;
 	}
 
-	public List<CommitFile> getFiles() throws IOException {
-		log.info("get diff {}/{}", repoId.generateId(), prNumber);
-		return prService.getFiles(repoId, prNumber);
+	public List<GHPullRequestFileDetail> getFiles() throws IOException {
+		log.info("get diff {}/{}", pullRequest.getRepository().getFullName(), pullRequest.getNumber());
+		return pullRequest.listFiles().toList();
 	}
-
 }

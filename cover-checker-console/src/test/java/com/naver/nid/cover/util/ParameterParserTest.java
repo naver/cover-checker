@@ -1,6 +1,5 @@
 package com.naver.nid.cover.util;
 
-import org.eclipse.egit.github.core.client.IGitHubConstants;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -17,7 +16,7 @@ class ParameterParserTest {
 		assertEquals("/path", parameter.getDiffPath());
 		assertEquals(50, parameter.getThreshold());
 		assertEquals("github_token", parameter.getGithubToken());
-		assertEquals(IGitHubConstants.HOST_API, parameter.getGithubUrl());
+		assertEquals("api.github.com", parameter.getGithubUrl());
 		assertEquals("repo", parameter.getRepo());
 		assertEquals(3, parameter.getPrNumber());
 		assertEquals(Arrays.asList(CoverageType.COBERTURA, CoverageType.COBERTURA), parameter.getCoverageType());
@@ -32,7 +31,7 @@ class ParameterParserTest {
 		assertEquals("/diff_path", parameter.getDiffPath());
 		assertEquals(50, parameter.getThreshold());
 		assertEquals("github_token", parameter.getGithubToken());
-		assertEquals(IGitHubConstants.HOST_API, parameter.getGithubUrl());
+		assertEquals("api.github.com", parameter.getGithubUrl());
 		assertEquals("repo", parameter.getRepo());
 		assertEquals(3, parameter.getPrNumber());
 		assertEquals(Arrays.asList(CoverageType.COBERTURA, CoverageType.JACOCO), parameter.getCoverageType());
@@ -47,7 +46,7 @@ class ParameterParserTest {
 		assertEquals("/diff_path", parameter.getDiffPath());
 		assertEquals(50, parameter.getThreshold());
 		assertEquals("github_token", parameter.getGithubToken());
-		assertEquals(IGitHubConstants.HOST_API, parameter.getGithubUrl());
+		assertEquals("api.github.com", parameter.getGithubUrl());
 		assertEquals("repo", parameter.getRepo());
 		assertEquals(3, parameter.getPrNumber());
 		assertEquals(Arrays.asList(CoverageType.COBERTURA, CoverageType.COBERTURA, CoverageType.COBERTURA), parameter.getCoverageType());
@@ -62,7 +61,7 @@ class ParameterParserTest {
 		assertEquals("/diff_path", parameter.getDiffPath());
 		assertEquals(50, parameter.getThreshold());
 		assertEquals("github_token", parameter.getGithubToken());
-		assertEquals(IGitHubConstants.HOST_API, parameter.getGithubUrl());
+		assertEquals("api.github.com", parameter.getGithubUrl());
 		assertEquals("repo", parameter.getRepo());
 		assertEquals(3, parameter.getPrNumber());
 		assertEquals(Arrays.asList(CoverageType.JACOCO), parameter.getCoverageType());

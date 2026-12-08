@@ -59,7 +59,7 @@ jobs:
     - name: comment coverage report
       shell: bash
       env:
-        ACCESS_TOKEN: ${{ secrets.ACTION_TOKEN }}
+        ACCESS_TOKEN: ${{ github.token }}
       run: java -jar ./cover-checker-console/build/libs/cover-checker-1.5.0.jar
         -c ./cover-checker-cobertura/build/reports/jacoco/test/jacocoTestReport.xml
         -c ./cover-checker-console/build/reports/jacoco/test/jacocoTestReport.xml

@@ -15,57 +15,67 @@
  */
 package com.naver.nid.cover.github.manager;
 
-import org.eclipse.egit.github.core.PullRequest;
-import org.eclipse.egit.github.core.RepositoryId;
-import org.eclipse.egit.github.core.User;
-import org.eclipse.egit.github.core.client.GitHubClient;
-import org.eclipse.egit.github.core.service.CommitService;
-import org.eclipse.egit.github.core.service.IssueService;
-import org.eclipse.egit.github.core.service.PullRequestService;
-import org.eclipse.egit.github.core.service.UserService;
+import org.kohsuke.github.GHPullRequest;
+import org.kohsuke.github.GHRepository;
+import org.kohsuke.github.GHUser;
+import org.kohsuke.github.GitHub;
+import org.kohsuke.github.GitHubBuilder;
 
 import java.io.IOException;
 
 public class GithubPullRequestManager {
 
-	private final GitHubClient ghClient;
-	private final RepositoryId repoId;
-	private final PullRequest pr;
-	private final PullRequestService prService;
-	private int prNumber;
+	private final GitHub github;
+	private final GHPullRequest pullRequest;
 
 	public GithubPullRequestManager(String host, String oauthToken, String repoName, int prNumber) {
-		this(new GitHubClient(host).setOAuth2Token(oauthToken), repoName, prNumber);
+		this(connect(apiEndpoint(host), oauthToken), repoName, prNumber);
 	}
 
-	public GithubPullRequestManager(GitHubClient github, String repoName, int prNumber) {
-		this.ghClient = github;
-		this.prNumber = prNumber;
+	static String apiEndpoint(String host) {
+		String endpoint = "https://" + host;
+		if (!"api.github.com".equalsIgnoreCase(host)) {
+			endpoint += "/api/v3";
+		}
+		return endpoint;
+	}
 
-		String[] repoNames = repoName.split("/");
-		repoId = new RepositoryId(repoNames[0], repoNames[1]);
-		prService = new PullRequestService(ghClient);
-
+	static GitHub connect(String endpoint, String oauthToken) {
+		GitHubBuilder builder = new GitHubBuilder().withEndpoint(endpoint);
+		if (oauthToken != null && !oauthToken.isEmpty()) {
+			// Installation tokens can access a repository without access to /user.
+			builder.withAuthorizationProvider(() -> "token " + oauthToken);
+		}
 		try {
-			pr = prService.getPullRequest(repoId, this.prNumber);
+			return builder.build();
 		} catch (IOException e) {
 			throw new IllegalStateException(e);
 		}
 	}
 
-	public User getUser() throws IOException {
-		return new UserService(ghClient).getUser();
+	public GithubPullRequestManager(GitHub github, String repoName, int prNumber) {
+		this.github = github;
+		try {
+			GHRepository repository = github.getRepository(repoName);
+			pullRequest = repository.getPullRequest(prNumber);
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	public GHUser getUser() throws IOException {
+		return github.getMyself();
 	}
 
 	public GithubCommentManager commentManager() {
-		return new GithubCommentManager(new IssueService(ghClient), repoId, prNumber);
+		return new GithubCommentManager(pullRequest);
 	}
 
 	public GithubStatusManager statusManager() {
-		return new GithubStatusManager(new CommitService(ghClient), repoId, pr.getHead().getSha());
+		return new GithubStatusManager(pullRequest.getRepository(), pullRequest.getHead().getSha());
 	}
 
 	public GithubDiffManager diffManager() {
-		return new GithubDiffManager(prService, repoId, prNumber);
+		return new GithubDiffManager(pullRequest);
 	}
 }

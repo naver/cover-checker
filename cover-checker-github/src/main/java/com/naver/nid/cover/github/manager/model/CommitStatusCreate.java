@@ -18,7 +18,6 @@ package com.naver.nid.cover.github.manager.model;
 import com.naver.nid.cover.checker.model.CommitState;
 import lombok.Builder;
 import lombok.Data;
-import org.eclipse.egit.github.core.CommitStatus;
 
 @Data
 @Builder(builderClassName = "Builder")
@@ -34,13 +33,5 @@ public class CommitStatusCreate {
 		} else {
 			return description;
 		}
-	}
-
-	public CommitStatus toCommitStatus() {
-		return new CommitStatus()
-			.setContext(getContext())
-			.setDescription(getDescription())
-			.setState(getState().toApiValue())
-			.setTargetUrl(getTargetUrl());
 	}
 }

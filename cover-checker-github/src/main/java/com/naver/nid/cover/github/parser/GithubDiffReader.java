@@ -22,7 +22,7 @@ import com.naver.nid.cover.parser.diff.exception.ParseException;
 import com.naver.nid.cover.parser.diff.model.FileType;
 import com.naver.nid.cover.parser.diff.model.RawDiff;
 import lombok.extern.slf4j.Slf4j;
-import org.eclipse.egit.github.core.CommitFile;
+import org.kohsuke.github.GHPullRequestFileDetail;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -35,7 +35,7 @@ public class GithubDiffReader extends DiffParser {
 
 	private final GithubDiffManager diffManager;
 
-	private Iterator<CommitFile> files;
+	private Iterator<GHPullRequestFileDetail> files;
 
 	public GithubDiffReader(GithubPullRequestManager prManager) {
 		this.diffManager = prManager.diffManager();
@@ -55,7 +55,7 @@ public class GithubDiffReader extends DiffParser {
 
 	@Override
 	public RawDiff next() {
-		CommitFile file = files.next();
+		GHPullRequestFileDetail file = files.next();
 		log.info("get file {}", file.getFilename());
 		List<String> lines;
 		if (file.getPatch() != null && file.getPatch().length() > 0) {
