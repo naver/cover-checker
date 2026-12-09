@@ -75,6 +75,23 @@ public class GithubPullRequestManager {
 		return new GithubStatusManager(pullRequest.getRepository(), pullRequest.getHead().getSha());
 	}
 
+	public GithubCheckManager checkManager() {
+		return new GithubCheckManager(pullRequest.getRepository(), pullRequest.getHead().getSha());
+	}
+
+	public String blobBaseUrl() {
+		GHRepository repository = pullRequest.getRepository();
+		if (repository == null || repository.getHtmlUrl() == null
+				|| pullRequest.getHead() == null || pullRequest.getHead().getSha() == null) {
+			return null;
+		}
+		String repoUrl = repository.getHtmlUrl().toString();
+		while (repoUrl.endsWith("/")) {
+			repoUrl = repoUrl.substring(0, repoUrl.length() - 1);
+		}
+		return repoUrl + "/blob/" + pullRequest.getHead().getSha();
+	}
+
 	public GithubDiffManager diffManager() {
 		return new GithubDiffManager(pullRequest);
 	}

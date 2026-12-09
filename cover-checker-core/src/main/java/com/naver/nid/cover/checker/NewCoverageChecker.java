@@ -96,11 +96,13 @@ public class NewCoverageChecker {
 			// TODO 다른 모듈의 동일 패키지 동일 파일 이름일 경우에 대한 처리 필요
 
 			// 코드 커버리지의 끝 경로가 같은 경우에 대해 검색
-			List<Line> diffList = newCodeLines.entrySet().stream()
-				.filter(e -> e.getKey().endsWith(file) || file.endsWith(e.getKey()))
-				.findFirst()
-				.map(Map.Entry::getValue)
-				.orElse(Collections.emptyList());
+			Optional<Map.Entry<Path, List<Line>>> matchedDiff = newCodeLines.entrySet().stream()
+					.filter(e -> e.getKey().endsWith(file) || file.endsWith(e.getKey()))
+					.findFirst();
+
+			List<Line> diffList = matchedDiff
+					.map(Map.Entry::getValue)
+					.orElse(Collections.emptyList());
 
 			if (diffList.isEmpty()) {
 				logger.debug("file({}) is not changed", file);
@@ -141,10 +143,27 @@ public class NewCoverageChecker {
 			if (currTotalAddLineCount == 0) { // 단순 필드 변경의 경우 결과 목록에 넣지 않는다.
 				continue;
 			}
+
+			List<Integer> uncoveredLines = addedLineNumber.stream()
+					.filter(i -> lineCoverStatus.get(i) == CoverageStatus.UNCOVERED)
+					.distinct()
+					.sorted()
+					.collect(Collectors.toList());
+
+			Set<Integer> uncoveredLineSet = new HashSet<>(uncoveredLines);
+			Map<Integer, String> uncoveredLineContents = diffList.stream()
+					.filter(l -> l.getType() == ModifyType.ADD)
+					.filter(l -> l.getBody() != null)
+					.filter(l -> uncoveredLineSet.contains(l.getLineNumber()))
+					.collect(Collectors.toMap(Line::getLineNumber, Line::getBody, (v1, v2) -> v2));
+
 			coveredFileList.add(NewCoveredFile.builder()
-					.name(file)
+					.name(matchedDiff.get().getKey())
 					.addedLine((int) currTotalAddLineCount)
-					.addedCoverLine((int) currCoveredLineCount).build());
+					.addedCoverLine((int) currCoveredLineCount)
+					.uncoveredLines(uncoveredLines)
+					.uncoveredLineContents(uncoveredLineContents)
+					.build());
 
 			totalAddLineCount += currTotalAddLineCount;
 			coveredLineCount += currCoveredLineCount;
