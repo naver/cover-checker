@@ -29,6 +29,7 @@ public class CheckRunCreate {
 	private final GHCheckRun.Conclusion conclusion;
 	private final String title;
 	private final String summary;
+	private final String text;
 	@Builder.Default
 	private final List<CheckAnnotationCreate> annotations = Collections.emptyList();
 
@@ -44,5 +45,12 @@ public class CheckRunCreate {
 			return summary.substring(0, 65532) + "...";
 		}
 		return summary;
+	}
+
+	public String getText() {
+		if (text != null && text.length() > 65535) {
+			return text.substring(0, 65532) + "...";
+		}
+		return text;
 	}
 }

@@ -37,6 +37,9 @@ public class GithubCheckManager {
 	public void createCheckRun(CheckRunCreate checkRun) {
 		try {
 			GHCheckRunBuilder.Output output = new GHCheckRunBuilder.Output(checkRun.getTitle(), checkRun.getSummary());
+			if (checkRun.getText() != null && !checkRun.getText().isEmpty()) {
+				output.withText(checkRun.getText());
+			}
 			if (checkRun.getAnnotations() != null) {
 				for (CheckAnnotationCreate annotation : checkRun.getAnnotations()) {
 					output.add(new GHCheckRunBuilder.Annotation(

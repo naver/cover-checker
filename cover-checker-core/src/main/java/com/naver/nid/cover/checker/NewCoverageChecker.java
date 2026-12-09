@@ -150,11 +150,19 @@ public class NewCoverageChecker {
 					.sorted()
 					.collect(Collectors.toList());
 
+			Set<Integer> uncoveredLineSet = new HashSet<>(uncoveredLines);
+			Map<Integer, String> uncoveredLineContents = diffList.stream()
+					.filter(l -> l.getType() == ModifyType.ADD)
+					.filter(l -> l.getBody() != null)
+					.filter(l -> uncoveredLineSet.contains(l.getLineNumber()))
+					.collect(Collectors.toMap(Line::getLineNumber, Line::getBody, (v1, v2) -> v2));
+
 			coveredFileList.add(NewCoveredFile.builder()
 					.name(matchedDiff.get().getKey())
 					.addedLine((int) currTotalAddLineCount)
 					.addedCoverLine((int) currCoveredLineCount)
 					.uncoveredLines(uncoveredLines)
+					.uncoveredLineContents(uncoveredLineContents)
 					.build());
 
 			totalAddLineCount += currTotalAddLineCount;

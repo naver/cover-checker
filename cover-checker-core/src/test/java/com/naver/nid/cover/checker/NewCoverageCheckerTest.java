@@ -15,7 +15,9 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -213,16 +215,16 @@ class NewCoverageCheckerTest {
         NewCoverageChecker checker = new NewCoverageChecker();
 
         List<Line> lines = Arrays.asList(
-                Line.builder().lineNumber(1).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(2).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(3).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(4).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(5).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(6).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(7).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(8).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(9).type(ModifyType.ADD).build(),
-                Line.builder().lineNumber(10).type(ModifyType.ADD).build());
+                Line.builder().lineNumber(1).type(ModifyType.ADD).body("int covered = 1;").build(),
+                Line.builder().lineNumber(2).type(ModifyType.ADD).body("if (flag) {").build(),
+                Line.builder().lineNumber(3).type(ModifyType.ADD).body("    doFirst();").build(),
+                Line.builder().lineNumber(4).type(ModifyType.ADD).body("}").build(),
+                Line.builder().lineNumber(5).type(ModifyType.ADD).body("int cond = flag ? 1 : 0;").build(),
+                Line.builder().lineNumber(6).type(ModifyType.ADD).body("// comment").build(),
+                Line.builder().lineNumber(7).type(ModifyType.ADD).body("doSingle();").build(),
+                Line.builder().lineNumber(8).type(ModifyType.ADD).body("").build(),
+                Line.builder().lineNumber(9).type(ModifyType.ADD).body("doTailA();").build(),
+                Line.builder().lineNumber(10).type(ModifyType.ADD).body("doTailB();").build());
 
         List<DiffSection> diffSectionList = Collections.singletonList(DiffSection.builder().lineList(lines).build());
         List<Diff> diffList = Collections.singletonList(
@@ -256,6 +258,15 @@ class NewCoverageCheckerTest {
                 new LineRange(2, 4),
                 new LineRange(7, 7),
                 new LineRange(9, 10)), coveredFile.getUncoveredLineRanges());
+
+        Map<Integer, String> expectedContents = new HashMap<>();
+        expectedContents.put(2, "if (flag) {");
+        expectedContents.put(3, "    doFirst();");
+        expectedContents.put(4, "}");
+        expectedContents.put(7, "doSingle();");
+        expectedContents.put(9, "doTailA();");
+        expectedContents.put(10, "doTailB();");
+        assertEquals(expectedContents, coveredFile.getUncoveredLineContents());
     }
 
     @Test

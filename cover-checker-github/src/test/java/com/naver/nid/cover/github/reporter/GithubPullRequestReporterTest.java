@@ -22,7 +22,10 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -216,6 +219,15 @@ class GithubPullRequestReporterTest {
 	public void reportFailWithGroupedUncoveredLineAnnotationsTest() throws IOException {
 		GithubPullRequestReporter reporter = new GithubPullRequestReporter(mockPrManager);
 		when(mockCommentManager.deleteComment(reporter.oldReport())).thenReturn(1);
+		when(mockPrManager.blobBaseUrl()).thenReturn("https://github.com/sample/project/blob/head-sha");
+
+		Map<Integer, String> fooContents = new HashMap<>();
+		fooContents.put(10, "if (untested) {");
+		fooContents.put(11, "    handleBranch();");
+		fooContents.put(12, "}");
+		fooContents.put(15, "String backticks = \"```\";");
+		fooContents.put(20, "callA();");
+		fooContents.put(21, "callB();");
 
 		NewCoverageCheckReport result = NewCoverageCheckReport.builder()
 				.totalNewLine(10)
@@ -227,6 +239,7 @@ class GithubPullRequestReporterTest {
 								.addedLine(8)
 								.addedCoverLine(2)
 								.uncoveredLines(Arrays.asList(10, 11, 12, 15, 20, 21))
+								.uncoveredLineContents(fooContents)
 								.build(),
 						NewCoveredFile.builder()
 								.name(Paths.get("module/src/main/java/Bar.java"))
@@ -237,10 +250,29 @@ class GithubPullRequestReporterTest {
 
 		reporter.report(result);
 
+		String expectedText = "#### Uncovered lines\n\n" +
+				"##### `module/src/main/java/Foo.java`\n\n" +
+				"- [**Lines 10-12**](https://github.com/sample/project/blob/head-sha/module/src/main/java/Foo.java#L10-L12)\n" +
+				"```java\n" +
+				"10 | if (untested) {\n" +
+				"11 |     handleBranch();\n" +
+				"12 | }\n" +
+				"```\n\n" +
+				"- [**Line 15**](https://github.com/sample/project/blob/head-sha/module/src/main/java/Foo.java#L15)\n" +
+				"````java\n" +
+				"15 | String backticks = \"```\";\n" +
+				"````\n\n" +
+				"- [**Lines 20-21**](https://github.com/sample/project/blob/head-sha/module/src/main/java/Foo.java#L20-L21)\n" +
+				"```java\n" +
+				"20 | callA();\n" +
+				"21 | callB();\n" +
+				"```";
+
 		verify(mockCheckManager).createCheckRun(argThat(checkRun ->
 				"coverchecker".equals(checkRun.getName())
 						&& checkRun.getConclusion() == GHCheckRun.Conclusion.FAILURE
 						&& "4 / 10 (40%) - fail".equals(checkRun.getTitle())
+						&& expectedText.equals(checkRun.getText())
 						&& checkRun.getAnnotations().equals(Arrays.asList(
 						CheckAnnotationCreate.builder()
 								.path("module/src/main/java/Foo.java")
@@ -263,5 +295,50 @@ class GithubPullRequestReporterTest {
 								.annotationLevel(GHCheckRun.AnnotationLevel.WARNING)
 								.message("Lines 20-21 are not covered by tests")
 								.build()))));
+	}
+
+	@Test
+	public void reportUncoveredLinesWithoutBlobUrlOrContentsAndTruncatesLongOutput() throws IOException {
+		GithubPullRequestReporter reporter = new GithubPullRequestReporter(mockPrManager);
+		when(mockCommentManager.deleteComment(reporter.oldReport())).thenReturn(1);
+		when(mockPrManager.blobBaseUrl()).thenReturn(null);
+
+		String bigLine = String.join("", Collections.nCopies(7000, "x"));
+		Map<Integer, String> bigContents = new HashMap<>();
+		for (int i = 1; i <= 12; i++) {
+			bigContents.put(i, bigLine);
+		}
+
+		NewCoverageCheckReport result = NewCoverageCheckReport.builder()
+				.totalNewLine(14)
+				.coveredNewLine(1)
+				.threshold(80)
+				.coveredFilesInfo(Arrays.asList(
+						NewCoveredFile.builder()
+								.name(Paths.get("README"))
+								.addedLine(2)
+								.addedCoverLine(1)
+								.uncoveredLines(Collections.singletonList(3))
+								.build(),
+						NewCoveredFile.builder()
+								.name(Paths.get("src/main/kotlin/Huge.kt"))
+								.addedLine(12)
+								.addedCoverLine(0)
+								.uncoveredLines(Arrays.asList(1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12))
+								.uncoveredLineContents(bigContents)
+								.build()))
+				.build();
+
+		reporter.report(result);
+
+		verify(mockCheckManager).createCheckRun(argThat(checkRun -> {
+			String text = checkRun.getText();
+			assertNotNull(text);
+			assertTrue(text.contains("##### `README`\n\n- **Line 3**"));
+			assertTrue(text.contains("##### `src/main/kotlin/Huge.kt`\n\n- **Lines 1-5**\n```kotlin\n"));
+			assertTrue(text.endsWith("_... (truncated)_"));
+			assertTrue(text.length() <= 65535);
+			return true;
+		}));
 	}
 }

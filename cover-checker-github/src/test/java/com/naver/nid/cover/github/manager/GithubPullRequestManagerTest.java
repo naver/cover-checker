@@ -35,12 +35,17 @@ class GithubPullRequestManagerTest {
     @BeforeEach
     void setUp() throws Exception {
         server.start();
-        server.enqueue(json("{\"name\":\"project\",\"full_name\":\"sample/project\",\"owner\":{\"login\":\"sample\"}}"));
+        server.enqueue(json("{\"name\":\"project\",\"full_name\":\"sample/project\",\"html_url\":\"https://github.com/sample/project\",\"owner\":{\"login\":\"sample\"}}"));
         server.enqueue(json("{\"number\":7,\"head\":{\"sha\":\"head-sha\"}}"));
         manager = new GithubPullRequestManager(
                 GithubPullRequestManager.connect(server.url("/api/v3").toString(), "test-token"), "sample/project", 7);
         request("GET", REPO);
         request("GET", REPO + "/pulls/7");
+    }
+
+    @Test
+    void buildsBlobBaseUrl() {
+        assertEquals("https://github.com/sample/project/blob/head-sha", manager.blobBaseUrl());
     }
 
     @AfterEach
@@ -121,6 +126,7 @@ class GithubPullRequestManagerTest {
                 .conclusion(GHCheckRun.Conclusion.FAILURE)
                 .title("1 / 4 (25%) - fail")
                 .summary("coverage summary")
+                .text("#### Uncovered lines\n\n```java\n10 | foo();\n```")
                 .annotations(Arrays.asList(
                         CheckAnnotationCreate.builder()
                                 .path("src/main/java/Foo.java")
@@ -147,6 +153,7 @@ class GithubPullRequestManagerTest {
         JsonObject output = checkRun.getAsJsonObject("output");
         assertEquals("1 / 4 (25%) - fail", output.get("title").getAsString());
         assertEquals("coverage summary", output.get("summary").getAsString());
+        assertEquals("#### Uncovered lines\n\n```java\n10 | foo();\n```", output.get("text").getAsString());
 
         JsonArray annotations = output.getAsJsonArray("annotations");
         assertEquals(2, annotations.size());
@@ -180,20 +187,24 @@ class GithubPullRequestManagerTest {
     }
 
     @Test
-    void truncatesOverlongCheckRunTitleAndSummary() {
+    void truncatesOverlongCheckRunTitleSummaryAndText() {
         String longTitle = String.join("", Collections.nCopies(300, "a"));
         String longSummary = String.join("", Collections.nCopies(70000, "b"));
+        String longText = String.join("", Collections.nCopies(70000, "c"));
         CheckRunCreate checkRun = CheckRunCreate.builder()
                 .name("coverchecker")
                 .conclusion(GHCheckRun.Conclusion.SUCCESS)
                 .title(longTitle)
                 .summary(longSummary)
+                .text(longText)
                 .build();
 
         assertEquals(255, checkRun.getTitle().length());
         assertTrue(checkRun.getTitle().endsWith("..."));
         assertEquals(65535, checkRun.getSummary().length());
         assertTrue(checkRun.getSummary().endsWith("..."));
+        assertEquals(65535, checkRun.getText().length());
+        assertTrue(checkRun.getText().endsWith("..."));
     }
 
     private static JsonObject body(RecordedRequest request) {

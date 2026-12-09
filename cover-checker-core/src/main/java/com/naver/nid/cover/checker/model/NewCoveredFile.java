@@ -21,6 +21,7 @@ import lombok.Data;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static com.naver.nid.cover.checker.model.ResultIcon.CHECK_FILE_FAIL;
 import static com.naver.nid.cover.checker.model.ResultIcon.CHECK_FILE_PASS;
@@ -35,6 +36,8 @@ public class NewCoveredFile {
 	private int threshold;
 	@Builder.Default
 	private List<Integer> uncoveredLines = Collections.emptyList();
+	@Builder.Default
+	private Map<Integer, String> uncoveredLineContents = Collections.emptyMap();
 
 	public List<LineRange> getUncoveredLineRanges() {
 		return LineRange.groupContiguous(uncoveredLines);

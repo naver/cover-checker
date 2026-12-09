@@ -55,6 +55,41 @@ public class GithubPullRequestReporter implements Reporter {
 
     private static final String REPORT_HEADER = "[PR Coverage check]";
     private static final String CHECK_NAME = "coverchecker";
+    private static final int MAX_CHECK_TEXT_LENGTH = 65000;
+    private static final Map<String, String> LANGUAGE_BY_EXTENSION = createLanguageByExtension();
+
+    private static Map<String, String> createLanguageByExtension() {
+        Map<String, String> map = new HashMap<>();
+        map.put("java", "java");
+        map.put("kt", "kotlin");
+        map.put("kts", "kotlin");
+        map.put("groovy", "groovy");
+        map.put("gradle", "groovy");
+        map.put("scala", "scala");
+        map.put("js", "javascript");
+        map.put("jsx", "javascript");
+        map.put("mjs", "javascript");
+        map.put("cjs", "javascript");
+        map.put("ts", "typescript");
+        map.put("tsx", "typescript");
+        map.put("py", "python");
+        map.put("go", "go");
+        map.put("rs", "rust");
+        map.put("rb", "ruby");
+        map.put("php", "php");
+        map.put("cs", "csharp");
+        map.put("cpp", "cpp");
+        map.put("cc", "cpp");
+        map.put("cxx", "cpp");
+        map.put("hpp", "cpp");
+        map.put("h", "cpp");
+        map.put("c", "c");
+        map.put("swift", "swift");
+        map.put("sh", "bash");
+        map.put("bash", "bash");
+        map.put("zsh", "bash");
+        return Collections.unmodifiableMap(map);
+    }
 
     private TemplateEngine templateEngine;
 
@@ -142,6 +177,7 @@ public class GithubPullRequestReporter implements Reporter {
                 .conclusion(toConclusion(result.result()))
                 .title(String.format("%d / %d (%d%%) - %s", result.getCoveredNewLine(), result.getTotalNewLine(), result.getCoverage(), result.result()))
                 .summary(comment)
+                .text(getUncoveredCodeText(result.getCoveredFilesInfo()))
                 .annotations(getAnnotations(result.getCoveredFilesInfo()))
                 .build();
     }
@@ -192,6 +228,119 @@ public class GithubPullRequestReporter implements Reporter {
             normalized = normalized.substring(1);
         }
         return normalized;
+    }
+
+    private String getUncoveredCodeText(List<NewCoveredFile> files) {
+        if (files == null || files.isEmpty()) {
+            return null;
+        }
+
+        String blobBaseUrl = manager != null ? manager.blobBaseUrl() : null;
+        StringBuilder sb = new StringBuilder("#### Uncovered lines\n");
+        boolean hasUncovered = false;
+
+        for (NewCoveredFile file : files) {
+            if (file.getName() == null) {
+                continue;
+            }
+            List<LineRange> ranges = file.getUncoveredLineRanges();
+            if (ranges.isEmpty()) {
+                continue;
+            }
+
+            String path = toGithubPath(file.getName());
+            String lang = languageFromPath(path);
+            Map<Integer, String> contents = file.getUncoveredLineContents();
+            boolean fileHeadingPending = true;
+
+            for (LineRange range : ranges) {
+                StringBuilder block = new StringBuilder();
+                if (fileHeadingPending) {
+                    block.append("\n##### `").append(path).append("`\n");
+                    fileHeadingPending = false;
+                }
+
+                String label = range.getStartLine() == range.getEndLine()
+                        ? "Line " + range.getStartLine()
+                        : "Lines " + range.getStartLine() + "-" + range.getEndLine();
+                String anchor = range.getStartLine() == range.getEndLine()
+                        ? "#L" + range.getStartLine()
+                        : "#L" + range.getStartLine() + "-L" + range.getEndLine();
+
+                if (blobBaseUrl != null) {
+                    block.append("\n- [**").append(label).append("**](")
+                            .append(blobBaseUrl).append("/").append(path).append(anchor).append(")\n");
+                } else {
+                    block.append("\n- **").append(label).append("**\n");
+                }
+
+                if (hasSnippetContent(contents, range)) {
+                    int width = String.valueOf(range.getEndLine()).length();
+                    List<String> snippetLines = new ArrayList<>();
+                    for (int lineNum = range.getStartLine(); lineNum <= range.getEndLine(); lineNum++) {
+                        snippetLines.add(String.format("%" + width + "d | %s", lineNum, contents.getOrDefault(lineNum, "")));
+                    }
+                    String fence = codeFence(snippetLines);
+                    block.append(fence).append(lang).append('\n')
+                            .append(String.join("\n", snippetLines)).append('\n')
+                            .append(fence).append('\n');
+                }
+
+                if (sb.length() + block.length() > MAX_CHECK_TEXT_LENGTH) {
+                    sb.append("\n_... (truncated)_\n");
+                    return sb.toString().trim();
+                }
+
+                sb.append(block);
+                hasUncovered = true;
+            }
+        }
+
+        return hasUncovered ? sb.toString().trim() : null;
+    }
+
+    private boolean hasSnippetContent(Map<Integer, String> contents, LineRange range) {
+        if (contents == null || contents.isEmpty()) {
+            return false;
+        }
+        for (int lineNum = range.getStartLine(); lineNum <= range.getEndLine(); lineNum++) {
+            if (contents.containsKey(lineNum)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String languageFromPath(String path) {
+        int lastSlash = path.lastIndexOf('/');
+        int lastDot = path.lastIndexOf('.');
+        if (lastDot <= lastSlash || lastDot == path.length() - 1) {
+            return "";
+        }
+        String ext = path.substring(lastDot + 1).toLowerCase(Locale.ROOT);
+        return LANGUAGE_BY_EXTENSION.getOrDefault(ext, "");
+    }
+
+    private String codeFence(List<String> lines) {
+        int maxBackticks = 2;
+        for (String line : lines) {
+            int run = 0;
+            for (int i = 0; i < line.length(); i++) {
+                if (line.charAt(i) == '`') {
+                    run++;
+                    if (run > maxBackticks) {
+                        maxBackticks = run;
+                    }
+                } else {
+                    run = 0;
+                }
+            }
+        }
+        StringBuilder fence = new StringBuilder(maxBackticks + 1);
+        for (int i = 0; i <= maxBackticks; i++) {
+            fence.append('`');
+        }
+        return fence.toString();
     }
 
     private String getComment(NewCoverageCheckReport result) {
